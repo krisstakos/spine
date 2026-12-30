@@ -4,6 +4,8 @@
 
 Turn one MRI series into a `.spine-model.json` file you can open in Spine. Two passes of [TotalSpineSeg](https://github.com/neuropoly/totalspineseg) label the anatomy on your CPU. The browser displays the resulting surfaces without running the neural networks.
 
+To run all of this from the browser, see [Reconstruct from the browser](../README.md#reconstruct-from-the-browser). The steps below run each part by hand.
+
 After [setup](#set-up-the-optional-tools), start with the files you have.
 
 | Input | First step | Model downloads |
@@ -54,7 +56,7 @@ Run the other scripts the same way. Under rootless Docker add `--user 0:0`, whic
 
 ### Download the models for segmentation
 
-If you already have compatible two-stage labels, skip to [Build the surfaces](#build-the-surfaces). Otherwise download **both ZIPs** from the [official TotalSpineSeg r20260730 release](https://github.com/neuropoly/totalspineseg/releases/tag/r20260730). Put them in `../weights` and keep their original names.
+If you already have compatible two-stage labels, skip to [Build the surfaces](#build-the-surfaces). Otherwise download **both ZIPs** from the [official TotalSpineSeg r20260730 release](https://github.com/neuropoly/totalspineseg/releases/tag/r20260730). Put them in `../weights` and keep their original names, or let `python reconstruction/get_weights.py ../weights` download and verify them.
 
 - `Dataset101_TotalSpineSeg_step1_r20260730.zip`
 - `Dataset102_TotalSpineSeg_step2_r20260730.zip`

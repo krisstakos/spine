@@ -76,7 +76,7 @@ async function test(page) {
       url.origin !== origin ||
       req.method() !== 'GET' ||
       url.search ||
-      !/^\/(?:[a-z-]+\.(?:css|js)|logo\.svg|fonts\/dm-sans\.woff2)?$/.test(url.pathname)
+      !/^\/(?:[a-z-]+\.(?:css|js)|logo\.svg|fonts\/dm-sans\.woff2|api\/status)?$/.test(url.pathname)
     ) {
       unexpected.push(url.pathname)
       return route.abort()
