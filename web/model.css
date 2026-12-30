@@ -1,0 +1,365 @@
+/* Layer colours match the renderer. Use the model accent for selected views. */
+.sr3d {
+  --side: clamp(288px, 25vw, 324px);
+}
+.sr3d-message {
+  margin: auto;
+  color: var(--sub);
+}
+.sr3d-controls > :not(.study) {
+  margin: var(--md) var(--inset);
+  flex: none;
+}
+.sr3d-controls h3 {
+  margin-bottom: var(--sm);
+  font-size: var(--subtitle);
+}
+.sr3d-toggles button {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0;
+  justify-content: flex-start;
+  font-size: var(--body);
+  font-weight: 500;
+  text-align: left;
+  gap: var(--md);
+  padding: 0 var(--xs);
+}
+.sr3d-toggles button + button {
+  border-top: 1px solid var(--hairline);
+}
+.sr3d-toggles button > i {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--layer);
+}
+.sr3d-toggles span {
+  margin-left: auto;
+}
+.sr3d-toggles [aria-pressed='false'] {
+  color: var(--sub);
+}
+.sr3d-toggles [aria-pressed='false'] i {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--layer);
+}
+.sr3d-toggles [aria-pressed='false'] svg:first-child,
+.sr3d-toggles [aria-pressed='true'] svg:last-child {
+  display: none;
+}
+.sr3d-toggles [aria-disabled='true'] span {
+  opacity: 0.5;
+}
+.sr3d-views button,
+.sr3d-extras .segments button {
+  padding: 0 var(--xs);
+}
+.sr3d-controls .sr3d-extras {
+  margin-block: var(--xs) var(--lg);
+  border-top: 1px solid var(--hairline);
+  padding-top: var(--lg);
+}
+.sr3d-extras .segments,
+.sr3d-list,
+.sr3d-ranges {
+  margin-bottom: var(--sm);
+}
+.sr3d-controls .segments [aria-pressed='true'],
+.sr3d-recall[aria-pressed='true'],
+.sr3d-save svg,
+.sr3d-feedback button {
+  color: var(--accent);
+}
+.sr3d-list {
+  overflow: auto;
+  max-height: 124px;
+}
+.sr3d-bookmark,
+.sr3d-extras form > div,
+.sr3d-feedback,
+.sr3d-ranges label,
+.sr3d-ranges span {
+  display: flex;
+  align-items: center;
+}
+.sr3d-bookmark {
+  min-height: 60px;
+  gap: var(--xs);
+}
+.sr3d-bookmark + .sr3d-bookmark {
+  border-top: 1px solid var(--hairline);
+}
+.sr3d-recall {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  padding: var(--xs);
+  gap: var(--md);
+  font-size: var(--body);
+  border-radius: var(--radius);
+}
+.sr3d-recall canvas {
+  width: 56px;
+  height: 48px;
+  flex: none;
+  border-radius: var(--radius-sm);
+  background: var(--track);
+}
+.sr3d-recall[aria-pressed='true'] canvas {
+  outline: 1px solid var(--accent);
+  outline-offset: -1px;
+}
+.sr3d-recall span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sr3d-save,
+.sr3d-solid {
+  width: 100%;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.sr3d-extras form {
+  padding: var(--md);
+  background: var(--track);
+  border-radius: var(--radius);
+}
+.sr3d-extras form label {
+  color: var(--sub);
+  font-size: var(--label);
+  font-weight: 500;
+}
+.sr3d-extras form input {
+  display: block;
+  width: 100%;
+  min-height: var(--hit);
+  margin-block: var(--sm);
+  color: var(--ink);
+  background: var(--lift);
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: var(--sm) var(--md);
+  font-size: var(--body);
+}
+.sr3d-extras form [role='alert']:not(:empty) {
+  color: var(--apricot);
+  font-size: var(--label);
+  margin-block: var(--sm);
+}
+.sr3d-extras form > div {
+  justify-content: flex-end;
+  gap: var(--sm);
+}
+.sr3d-extras [type='submit'] {
+  padding-inline: var(--lg);
+  background: var(--accent);
+  color: var(--base);
+}
+.sr3d-feedback {
+  justify-content: space-between;
+  margin-top: var(--sm);
+  color: var(--sub);
+  font-size: var(--small);
+  min-height: var(--xl);
+}
+.sr3d-feedback button {
+  font-size: inherit;
+  padding-inline: var(--xs);
+}
+.sr3d-ranges label {
+  gap: var(--md);
+  padding-left: var(--xs);
+  min-height: 40px;
+}
+.sr3d-ranges span {
+  gap: var(--sm);
+  font-size: var(--label);
+  font-weight: 500;
+  flex: 0 0 108px;
+}
+.sr3d-ranges i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.sr3d-ranges label:has(:disabled) {
+  opacity: 0.48;
+}
+.sr3d-ranges input:disabled {
+  cursor: default;
+}
+.sr3d-controls .sr3d-note {
+  margin-top: auto;
+  border-top: 1px solid var(--hairline);
+  padding-block: var(--lg) var(--xs);
+}
+.sr3d-note strong {
+  display: flex;
+  align-items: center;
+  gap: var(--sm);
+}
+.sr3d-controls .sr3d-note p {
+  color: var(--sub);
+  font-size: var(--small);
+  margin-top: var(--sm);
+  line-height: 1.55;
+}
+.sr3d-stage {
+  background: radial-gradient(ellipse at center, #1d2b37, var(--track) 74%);
+}
+.sr3d-stage canvas {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.sr3d-stage canvas:active {
+  cursor: grabbing;
+}
+.sr3d-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--md);
+  padding: var(--md) var(--inset);
+  background: var(--card);
+  justify-content: space-between;
+}
+.sr3d-hint {
+  color: var(--sub);
+  font-size: var(--small);
+  background: var(--track);
+  padding: var(--sm) var(--inset);
+}
+.sr3d-hint span + span {
+  display: none;
+}
+@media (pointer: coarse) {
+  .sr3d-hint span:first-child {
+    display: none;
+  }
+  .sr3d-hint span + span {
+    display: inline;
+  }
+}
+@media (max-height: 850px) and (min-width: 761px) {
+  .sr3d-controls > :not(.study, .sr3d-note) {
+    margin-block: var(--sm);
+  }
+  .sr3d-controls .sr3d-extras {
+    padding-top: var(--md);
+  }
+  .sr3d-toggles button {
+    min-height: var(--hit);
+  }
+  .sr3d-controls .sr3d-note {
+    padding-top: var(--md);
+  }
+}
+@media (max-width: 760px) {
+  .sr3d-list {
+    overflow: visible;
+    max-height: none;
+  }
+  .sr3d-extras form input {
+    font-size: var(--subtitle);
+  }
+}
+@media (max-width: 760px) and (orientation: portrait) {
+  .sr3d {
+    flex-direction: column-reverse;
+    gap: 0;
+  }
+  .sr3d-controls {
+    width: 100%;
+    max-height: 54%;
+    border-radius: 0;
+    border-top: 1px solid var(--line);
+  }
+  .sr3d-controls .study,
+  .sr3d-controls h3 {
+    display: none;
+  }
+  .sr3d-controls > :not(.study) {
+    margin: var(--sm) var(--md);
+  }
+  .sr3d-controls .sr3d-extras {
+    order: -1;
+    border-top: none;
+    padding-top: 0;
+    margin-block: var(--md) var(--xs);
+  }
+  .sr3d-controls .sr3d-filters {
+    margin-block: 0;
+  }
+  .sr3d-hint {
+    display: none;
+  }
+  .sr3d-toggles {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: var(--lg);
+  }
+  .sr3d-toggles button {
+    gap: var(--sm);
+    min-height: var(--hit);
+    font-size: var(--label);
+  }
+  .sr3d-toggles button:nth-child(2) {
+    border: none;
+  }
+  .sr3d-controls .sr3d-note {
+    padding: var(--md) 0 var(--sm);
+    margin-top: 0;
+  }
+  .sr3d-controls .sr3d-note p {
+    font-size: var(--small);
+    margin-top: var(--xs);
+  }
+  .sr3d-tools {
+    padding: var(--xs) var(--sm);
+    gap: var(--xs);
+  }
+  .sr3d-reset {
+    padding-inline: var(--sm);
+  }
+}
+@media (max-width: 760px) and (orientation: landscape) {
+  .sr3d {
+    --side: clamp(216px, 42vw, 276px);
+    --inset: var(--md);
+  }
+  .sr3d-ranges span {
+    flex-basis: 96px;
+  }
+  .sr3d-extras .segments button {
+    font-size: var(--small);
+    padding: 0;
+  }
+  .sr3d-extras form {
+    padding: var(--sm);
+  }
+  .sr3d-extras form button {
+    padding-inline: var(--sm);
+  }
+  .sr3d-views {
+    gap: 0;
+  }
+}
+@media (max-height: 540px) {
+  .sr3d-tools {
+    padding: var(--xs) var(--sm);
+    gap: var(--xs);
+  }
+  .sr3d-reset {
+    padding-inline: var(--sm);
+  }
+  .sr3d-hint {
+    display: none;
+  }
+}

@@ -1,0 +1,5 @@
+# Optional conversion tools only. The demo has no Python package dependencies.
+pydicom>=3.0.2,<4
+nibabel>=5.3,<6
+numpy>=2.0,<3
+scikit-image>=0.25,<0.27

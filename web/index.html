@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>Spine · Local viewer</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="preload" href="./fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./ui.css" />
+    <link rel="stylesheet" href="./app.css" />
+    <link rel="stylesheet" href="./model.css" />
+  </head>
+  <body>
+    <main id="root">
+      <div class="gate">
+        <img width="40" height="40" src="./logo.svg" alt="" />
+        <h1>Spine</h1>
+        <p id="status" role="status">Preparing the demo…</p>
+      </div>
+    </main>
+    <dialog id="dialog"></dialog>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
