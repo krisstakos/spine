@@ -29,20 +29,6 @@ function world(x, y, z) {
   return [c.x + x, y - depth * slope, c.z + depth]
 }
 
-function encode(values, float) {
-  const bytes = new Uint8Array(values.length * 4)
-  const view = new DataView(bytes.buffer)
-  values.forEach((v, i) => {
-    if (float) view.setFloat32(i * 4, v, true)
-    else view.setUint32(i * 4, v, true)
-  })
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 16384) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 16384))
-  }
-  return btoa(binary)
-}
-
 class Mesh {
   verts = []
   faces = []
@@ -71,7 +57,7 @@ class Mesh {
   }
 
   pack() {
-    return { verts: encode(this.verts, true), faces: encode(this.faces, false) }
+    return { verts: new Float32Array(this.verts), faces: new Uint32Array(this.faces) }
   }
 }
 

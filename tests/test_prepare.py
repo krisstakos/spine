@@ -17,6 +17,7 @@ from pydicom.uid import ExplicitVRLittleEndian, MRImageStorage, generate_uid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "reconstruction"))
 import prepare as prep
+import private_output
 
 
 class PrepareTests(unittest.TestCase):
@@ -173,6 +174,14 @@ class PrepareTests(unittest.TestCase):
         self.reject()
         self.assertFalse(self.output.exists())
 
+    def test_desktop_metadata(self):
+        self.slice("a", 0)
+        self.slice("b", 1)
+        (self.folder / ".DS_Store").touch()
+        (self.folder / "Thumbs.db").touch()
+        prep.prepare(self.folder, self.output)
+        self.assertEqual(nib.load(self.output).shape, (5, 3, 2))
+
     def test_private_destinations_and_no_clobber(self):
         self.slice("a", 0)
         self.slice("b", 1)
@@ -185,7 +194,7 @@ class PrepareTests(unittest.TestCase):
         (repo / "sub").mkdir(parents=True)
         alias = self.root / "alias"
         alias.symlink_to(repo, target_is_directory=True)
-        with patch.object(prep, "REPO", repo):
+        with patch.object(private_output, "REPO", repo):
             self.assertIn("Git", self.reject(alias / "sub" / self.output.name))
         (repo / ".git").touch()
         self.assertIn("Git", self.reject(repo / "sub" / self.output.name))

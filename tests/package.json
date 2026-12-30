@@ -1,0 +1,11 @@
+{
+  "name": "spine-viewer-tests",
+  "private": true,
+  "scripts": {
+    "install-browser": "playwright install chromium",
+    "test": "node viewer.cjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

@@ -20,12 +20,15 @@
 !/reconstruction/test_pipeline.py
 !/reconstruction/workspace.py
 !/serve.py
+!/tests/package.json
+!/tests/package-lock.json
 !/tests/test_convert.py
 !/tests/test_labels.py
 !/tests/test_prepare.py
 !/tests/viewer.cjs
 !/tools/convert_dicom.py
 !/tools/convert_labels.py
+!/tools/private_output.py
 !/tools/requirements.txt
 !/web/app.css
 !/web/app.js

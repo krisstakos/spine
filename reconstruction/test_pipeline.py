@@ -1,6 +1,8 @@
 """Run with python reconstruction/test_pipeline.py. All inputs are generated here."""
 
 import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -32,7 +34,8 @@ class Pipeline(unittest.TestCase):
         data = np.arange(60, dtype="float32").reshape(3, 4, 5)
         self.image(data, affine)
         run = workspace.new_run(self.root / "run")
-        back = segment.prepare_input(self.path, run, "ALS")
+        volume, back = segment.prepare_input(self.path, "ALS")
+        nib.save(volume, run / "input.nii.gz")
         model = nib.load(run / "input.nii.gz")
         self.assertEqual(nib.aff2axcodes(model.affine), ("A", "L", "S"))
         np.testing.assert_array_equal(np.asarray(model.dataobj), data)
@@ -70,13 +73,45 @@ class Pipeline(unittest.TestCase):
             with self.assertRaises(workspace.Rejected):
                 workspace.new_run(path)
 
-    def test_weight_pin_precedes_extraction(self):
-        run = workspace.new_run(self.root / "run")
-        path = self.root / f"Dataset101_TotalSpineSeg_step1_{segment.RELEASE}.zip"
+    def test_failed_setup_does_not_consume_run_directory(self):
+        run = self.root / "run"
+        weights = self.root / "weights"
+        command = [
+            sys.executable, "-B", segment.__file__, "--input", self.path, "--weights", weights, run
+        ]
+
+        def rejected(message):
+            result = subprocess.run(command, capture_output=True, text=True, check=False)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn(message, result.stderr)
+            self.assertNotIn(str(self.root), result.stderr)
+            self.assertFalse(run.exists())
+
+        rejected("NIfTI")
+        self.image(np.arange(60, dtype="float32").reshape(3, 4, 5), np.eye(4))
+        rejected("weights folder")
+        weights.mkdir()
+        rejected("Missing stage 1")
+        path = weights / f"Dataset101_TotalSpineSeg_step1_{segment.RELEASE}.zip"
         path.write_bytes(b"synthetic invalid checkpoint")
-        with self.assertRaisesRegex(workspace.Rejected, "Unexpected model archive"):
-            segment.install(self.root, run)
-        self.assertFalse(list(run.iterdir()))
+        rejected("Unexpected model archive")
+
+    def test_missing_canal_and_invalid_label_retry(self):
+        data = np.zeros((20, 20, 20), dtype="uint8")
+        data[4:12, 4:12, 4:12] = 3  # Unsupported two-stage code.
+        data[6:10, 14:17, :] = 1
+        run = self.root / "mesh"
+        self.image(data, np.eye(4))
+        with self.assertRaisesRegex(workspace.Rejected, "Unknown label"):
+            surfaces.export(self.path, run)
+        self.assertFalse(run.exists())
+        data[data == 3] = 11
+        self.image(data, np.eye(4))
+        surfaces.export(self.path, run)
+        layers = json.loads((run / "model.spine-model.json").read_text())["layers"]
+        self.assertEqual(layers[2], {"verts": "", "faces": ""})
+        self.assertTrue(layers[3]["faces"])
+        self.assertFalse((run / "canal-01.ply").exists())
 
     def test_two_stage_masks_to_browser(self):
         data = np.zeros((32, 32, 36), dtype="uint8")

@@ -87,51 +87,7 @@ function program(gl, vertex, fragment) {
   return result
 }
 
-function decode(s) {
-  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s).buffer
-  const raw = atob(s)
-  const bytes = new Uint8Array(raw.length)
-  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-  return bytes.buffer
-}
-
-function upload(gl, item) {
-  const v = new Float32Array(decode(item.verts))
-  const indices = new Uint32Array(decode(item.faces))
-  if (v.length % 3 || indices.length % 3) throw new Error('Invalid model triples')
-  // Accumulate area-weighted normals exactly once, in source triangle order.
-  const n = new Float32Array(v.length)
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = 3 * indices[i],
-      b = 3 * indices[i + 1],
-      c = 3 * indices[i + 2]
-    if (Math.max(a, b, c) >= v.length) throw new Error('Invalid model index')
-    const x = v[b] - v[a],
-      y = v[b + 1] - v[a + 1],
-      z = v[b + 2] - v[a + 2]
-    const x2 = v[c] - v[a],
-      y2 = v[c + 1] - v[a + 1],
-      z2 = v[c + 2] - v[a + 2]
-    const nx = y * z2 - y2 * z,
-      ny = z * x2 - z2 * x,
-      nz = x * y2 - x2 * y
-    for (let j = i; j < i + 3; j++) {
-      const k = 3 * indices[j]
-      n[k] += nx
-      n[k + 1] += ny
-      n[k + 2] += nz
-    }
-  }
-  item.filterNormals?.(n, indices)
-  let radius2 = 0
-  for (let i = 0; i < n.length; i += 3) {
-    radius2 = Math.max(radius2, v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2)
-    const length = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1
-    n[i] /= length
-    n[i + 1] /= length
-    n[i + 2] /= length
-  }
-  if (!Number.isFinite(radius2)) throw new Error('Invalid model coordinates')
+function upload(gl, { verts: v, normals: n, faces: indices, radius }) {
   const vao = gl.createVertexArray()
   gl.bindVertexArray(vao)
   const buffers = [v, n, indices].map((array, i) => {
@@ -146,7 +102,7 @@ function upload(gl, item) {
     return buffer
   })
   gl.bindVertexArray(null)
-  return { vao, buffers, count: indices.length, radius: Math.sqrt(radius2) }
+  return { vao, buffers, count: indices.length, radius }
 }
 
 export function createGpuRenderer(data, colors) {

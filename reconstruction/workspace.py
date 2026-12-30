@@ -1,31 +1,19 @@
 """Shared guards for command-line jobs that generate sensitive files."""
 
 import os
+import sys
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from private_output import Rejected, destination
+from private_output import require as check
 
-
-class Rejected(ValueError):
-    """A fixed diagnostic safe for display."""
-
-
-def check(condition, message):
-    if not condition:
-        raise Rejected(message)
+__all__ = ["Rejected", "check", "configure", "new_run"]
 
 
 def new_run(path):
     """Create one new private directory. Never reuse an earlier run."""
-    parent = path.parent.resolve(strict=True)
-    check(path.name not in ("", ".", ".."), "Specify a new output directory.")
-    for ancestor in (parent, *parent.parents):
-        check(
-            not ancestor.samefile(REPO) and not os.path.lexists(ancestor / ".git"),
-            "Keep outputs outside the application and all Git checkouts.",
-        )
-    root = parent / path.name
-    check(not os.path.lexists(root), "Output already exists. Choose a new directory.")
+    root = destination(path)
     root.mkdir(mode=0o700)
     return root
 

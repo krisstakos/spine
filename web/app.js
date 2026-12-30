@@ -300,6 +300,11 @@ function renderPanes() {
         title,
         t,
         pause,
+        measurementChanged: (image) => {
+          for (const pane of panes) {
+            if (pane.image === image) pane.requestDraw()
+          }
+        },
         tool: () => tool,
         activate: (p) => {
           if (p !== current()) {

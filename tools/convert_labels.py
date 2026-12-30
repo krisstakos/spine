@@ -6,9 +6,7 @@ numpy and scikit-image. Surfaces stay open at the acquisition boundaries.
 """
 
 import base64
-import json
 import logging
-import os
 from pathlib import Path
 import sys
 import warnings
@@ -18,7 +16,11 @@ import numpy as np
 from skimage.measure import marching_cubes
 
 
-REPO = Path(__file__).resolve().parents[1]
+if __package__:
+    from .private_output import Rejected, destination, require, write_json
+else:
+    from private_output import Rejected, destination, require, write_json
+
 MAX_SIDE = 1024
 MAX_VOXELS = 64 * 1024**2
 MAX_INPUT_BYTES = 128 * 1024**2
@@ -27,15 +29,6 @@ MAX_TRIANGLES = 1_000_000
 MAX_LAYER_BYTES = 24 * 1024**2
 USAGE = ("Usage: python tools/convert_labels.py [--totalspineseg] "
          "LABELS.nii.gz OUTPUT.spine-model.json")
-
-
-class Rejected(Exception):
-    """Only fixed messages may be shown to the operator."""
-
-
-def require(condition, message):
-    if not condition:
-        raise Rejected(message)
 
 
 def read_volume(path):
@@ -74,9 +67,9 @@ def label_groups(labels, totalspineseg):
         canal, cord = 3, 4
     require(codes <= bones | discs | {canal, cord}, "Unknown label code.")
     require(bones, "At least one bone label is required.")
-    # Keep adjacent vertebrae distinct. The canal wraps the cord without a cavity.
+    # Fill the canal envelope only when the segmentation actually labels a canal.
     return ([(n,) for n in sorted(bones)], [(n,) for n in sorted(discs)],
-            [(canal, cord)], [(cord,)])
+            [(canal, cord)] if canal in codes else [], [(cord,)] if cord in codes else [])
 
 
 def surface(mask, transform, remaining):
@@ -147,19 +140,8 @@ def convert(path, totalspineseg=False):
 
 def save(source, output, totalspineseg):
     require(output.name.endswith(".spine-model.json"), "Use a .spine-model.json filename.")
-    parent = output.parent.resolve(strict=True)
-    require(not parent.is_relative_to(REPO) and not any(p.samefile(REPO) for p in
-            (parent, *parent.parents)), "Choose a destination outside the viewer repository.")
-    destination = parent / output.name
-    require(not os.path.lexists(destination), "Destination already exists.")
-    payload = convert(source, totalspineseg)
-    fd = os.open(destination, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="ascii") as stream:
-            json.dump(payload, stream, separators=(",", ":"), allow_nan=False)
-    except BaseException:
-        destination.unlink(missing_ok=True)
-        raise
+    target = destination(output)
+    write_json(target, convert(source, totalspineseg))
 
 
 def main(args):

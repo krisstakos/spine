@@ -154,11 +154,12 @@ def combine(parts):
 
 def collisions(root, stats):
     result = []
+    has_canal = any(part["key"] == "canal-01" for part in stats)
     for suffix in ["", "-display"]:
         shapes = []
         pairs = {}
         for info in stats:
-            if info["key"] == "cord-01":  # The canal envelope includes cord.
+            if has_canal and info["key"] == "cord-01":  # The canal envelope includes cord.
                 continue
             mesh = tm.load_mesh(root / (info["key"] + suffix + ".ply"), process=False)
             _, obj = measure(mesh)
@@ -176,9 +177,8 @@ def collisions(root, stats):
     return {key for pair in result[1] for key in pair.split("/")}
 
 
-def build_parts(labels, matrix, root):
+def build_parts(labels, groups, matrix, root):
     stats = []
-    groups = codec.label_groups(labels, totalspineseg=True)
     for name, codes in zip(NAMES, groups, strict=True):
         for index, code in enumerate(codes):
             key = f"{name}-{index + 1:02d}"
@@ -317,14 +317,15 @@ def export(source, output, exclude=None):
     matrix = np.eye(4)
     matrix[:3, :3] = linear
     matrix[:3, 3] = -linear @ ((np.array(labels.shape) - 1) / 2)
-    root = new_run(output)
-    np.savetxt(root / "ras-from-mesh.txt", image.affine @ np.linalg.inv(matrix))
-    layers = build_parts(labels, matrix, root)
+    groups = codec.label_groups(labels, totalspineseg=True)
     review = None
     if exclude is not None:
         check(exclude.is_file() and exclude.stat().st_size <= 1024**2, "Invalid review file.")
         review = json.loads(exclude.read_text())
         check(isinstance(review, dict), "Invalid review file.")
+    root = new_run(output)
+    np.savetxt(root / "ras-from-mesh.txt", image.affine @ np.linalg.inv(matrix))
+    layers = build_parts(labels, groups, matrix, root)
     report = review_bones(layers[0], review)
     (root / "bone-review.json").write_text(json.dumps(report, indent=2))
     result = viewer_export(layers)
@@ -340,7 +341,7 @@ if __name__ == "__main__":
     os.umask(0o077)
     try:
         export(args.source, args.output, args.exclude)
-    except (Rejected, codec.Rejected) as error:
+    except Rejected as error:
         sys.exit(str(error))
     except Exception:
         sys.exit("Mesh export failed. Check the labels, geometry, dependencies and output folder.")

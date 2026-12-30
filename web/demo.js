@@ -33,13 +33,9 @@ const planes = [
   },
 ]
 
-function decode(s, Type) {
-  return new Type(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)).buffer)
-}
-
 // Accumulate signed intersections per row. Nonzero winding keeps overlapping
 // solids filled, even where an arch connects to a vertebral body.
-function section({ v, f }, spec, plane, rows, cols) {
+function section({ verts: v, faces: f }, spec, plane, rows, cols) {
   const [u, w, d] = spec.axes
   const sx = u === 2 ? -spec.scale : spec.scale
   const edges = new Int16Array(rows * (cols + 1))
@@ -122,16 +118,10 @@ function slice(meshes, spec, index, rows, cols) {
 
 export function demoStudy() {
   const layers = demoModel()
-  const meshes = layers.map(({ verts, faces }) => ({
-    v: decode(verts, Float32Array),
-    f: decode(faces, Uint32Array),
-  }))
-  let id = 0
   const series = planes.map((spec, idx) => {
     const rows = spec.title === 'Axial' ? 448 : 576
     const cols = spec.title === 'Axial' ? 512 : 352
     const images = Array.from({ length: spec.slices }, (_, i) => ({
-      id: id++,
       rows,
       cols,
       orientation: spec.orientation,
@@ -139,7 +129,7 @@ export function demoStudy() {
       thickness: spec.step,
       width: 2460,
       center: 1230,
-      readPixels: () => slice(meshes, spec, i, rows, cols),
+      readPixels: () => slice(layers, spec, i, rows, cols),
     }))
     return { number: idx + 1, title: spec.title, description: 'Synthetic · ' + spec.title, images }
   })

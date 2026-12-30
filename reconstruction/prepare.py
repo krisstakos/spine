@@ -3,7 +3,6 @@
 import base64
 import gzip
 import logging
-import os
 import sys
 import warnings
 from pathlib import Path
@@ -13,10 +12,9 @@ import numpy as np
 from pydicom import dcmread
 from pydicom.filereader import read_file_meta_info
 
-REPO = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO / "tools"))
-import convert_dicom as dicom  # noqa: E402
-from convert_dicom import Rejected, require  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import convert_dicom as dicom
+from private_output import Rejected, destination, new_file, require
 
 SERIES_FIELDS = (
     "PatientID",
@@ -111,20 +109,6 @@ def stack(files):
     return volume
 
 
-def destination_for(folder, output):
-    require(output.name.endswith(".nii.gz"), "Choose a .nii.gz output file.")
-    parent = output.parent.resolve(strict=True)
-    for ancestor in (parent, *parent.parents):
-        require(
-            not ancestor.samefile(REPO) and not os.path.lexists(ancestor / ".git"),
-            "Choose a destination outside all Git checkouts.",
-        )
-        require(not ancestor.samefile(folder), "Choose a destination outside the input folder.")
-    destination = parent / output.name
-    require(not os.path.lexists(destination), "Destination already exists.")
-    return destination
-
-
 def prepare(folder: Path, output: Path) -> None:
     """Write a new private .nii.gz file. Failures never include source identifiers."""
     previous = logging.root.manager.disable
@@ -132,19 +116,17 @@ def prepare(folder: Path, output: Path) -> None:
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            destination = destination_for(folder, output)
+            require(output.name.endswith(".nii.gz"), "Choose a .nii.gz output file.")
+            target = destination(output, source_folder=folder)
             files = snapshot(folder)
             volume = stack(files)
             require(files == snapshot(folder), "The source folder changed during conversion.")
-            fd = os.open(destination, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
-            try:
-                # The default gzip header can contain a filename. Explicitly omit it.
-                with os.fdopen(fd, "wb") as stream:
-                    with gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0) as data:
-                        volume.to_file_map({"image": nib.FileHolder(fileobj=data)})
-            except BaseException:
-                destination.unlink(missing_ok=True)
-                raise
+            # The default gzip header can contain a filename. Explicitly omit it.
+            with (
+                new_file(target, binary=True) as stream,
+                gzip.GzipFile(filename="", mode="wb", fileobj=stream, mtime=0) as data,
+            ):
+                volume.to_file_map({"image": nib.FileHolder(fileobj=data)})
     except Rejected:
         raise
     except Exception:

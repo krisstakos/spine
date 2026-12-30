@@ -16,6 +16,7 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import convert_labels as converter
+import private_output
 
 
 def decode(layer):
@@ -96,10 +97,17 @@ class LabelTests(unittest.TestCase):
         after = converter.convert(self.source)["layers"]
         self.assertEqual(before[2], after[2])
         self.assertTrue(after[3]["verts"])
-        self.labels[self.labels == 3] = 0
-        self.write()
-        layers = converter.convert(self.source)["layers"]
-        self.assertEqual(layers[2], layers[3])
+
+    def test_cord_does_not_create_a_missing_canal(self):
+        for two_stage, bone, cord in [(False, 1, 4), (True, 11, 1)]:
+            with self.subTest(two_stage=two_stage):
+                self.labels.fill(0)
+                self.labels[2:6, 2:5, 2:4] = bone
+                self.labels[8, 8, 8] = cord
+                self.write()
+                layers = converter.convert(self.source, two_stage)["layers"]
+                self.assertEqual(layers[2], {"verts": "", "faces": ""})
+                self.assertTrue(layers[3]["faces"])
 
     def test_cli_and_separate_vertebrae(self):
         self.labels[:] = 0
@@ -166,10 +174,15 @@ class LabelTests(unittest.TestCase):
         repo.mkdir()
         alias = self.root / "alias"
         alias.symlink_to(repo, target_is_directory=True)
-        with patch.object(converter, "REPO", repo):
+        with patch.object(private_output, "REPO", repo):
             for dest in (repo, alias):
                 self.assertIn("outside", self.rejected(output=dest / self.output.name))
                 self.assertFalse((dest / self.output.name).exists())
+        (repo / ".git").touch()  # A linked worktree uses a file.
+        (repo / "sub").mkdir()
+        target = alias / "sub" / self.output.name
+        self.assertIn("Git", self.rejected(output=target))
+        self.assertFalse(target.exists())
 
 
 if __name__ == "__main__":

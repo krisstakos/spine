@@ -20,6 +20,7 @@ from pydicom.uid import (
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import convert_dicom as converter
+import private_output
 
 
 class ConvertTests(unittest.TestCase):
@@ -157,6 +158,33 @@ class ConvertTests(unittest.TestCase):
                 self.run_cli()
                 self.assertFalse(self.out.exists())
 
+    def test_only_known_desktop_metadata_is_ignored(self):
+        self.write("nested/image")
+        (self.folder / ".DS_Store").touch()
+        (self.folder / "nested/Thumbs.db").touch()
+        self.run_cli(ok=True)
+        (self.folder / ".unrelated").touch()
+        self.run_cli(output=self.root / "other.spine-study.json")
+
+    def test_refuse_other_checkouts_and_input_folder(self):
+        self.write("a")
+        self.assertIn("input folder", self.run_cli(output=self.folder / self.out.name))
+        repo = self.root / "another"
+        (repo / ".git").mkdir(parents=True)
+        (repo / "sub").mkdir()
+        target = repo / "sub" / self.out.name
+        self.assertIn("Git", self.run_cli(output=target))
+        self.assertFalse(target.exists())
+
+    def test_exclusive_write_and_cleanup_after_failed_export(self):
+        with self.assertRaises(ValueError):
+            private_output.write_json(self.out, {"invalid": float("nan")})
+        self.assertFalse(self.out.exists())
+        self.out.write_bytes(b"keep")
+        with self.assertRaises(FileExistsError):
+            private_output.write_json(self.out, {})
+        self.assertEqual(self.out.read_bytes(), b"keep")
+
     def test_destinations_and_existing_data(self):
         self.write("a")
         self.out.write_bytes(b"unchanged")
@@ -167,7 +195,7 @@ class ConvertTests(unittest.TestCase):
         repo = self.root / "repo"
         (repo / "sub").mkdir(parents=True)
         (self.root / "alias").symlink_to(repo, target_is_directory=True)
-        with patch.object(converter, "REPO", repo):
+        with patch.object(private_output, "REPO", repo):
             for dest in [repo, repo / "sub", self.root / "alias"]:
                 self.assertIn("outside", self.run_cli(output=dest / self.out.name))
                 self.assertFalse((dest / self.out.name).exists())

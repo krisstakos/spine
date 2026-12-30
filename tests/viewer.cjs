@@ -11,6 +11,57 @@ function file(record) {
   }
 }
 
+function study(orientation) {
+  const image = {
+    rows: 2,
+    cols: 2,
+    spacing: [1, 1],
+    thickness: 1,
+    orientation,
+    center: 100,
+    width: 200,
+    pixels: Buffer.from([0, 0, 64, 0, 128, 0, 200, 0]).toString('base64'),
+  }
+  return file({ format: 'spine-local-v1', series: [{ title: 'Axial', images: [image, image] }] })
+}
+
+async function checkMeasurements(page) {
+  await page.click('[data-id=compare]')
+  await page.click('[data-id=measure]')
+  const left = page.locator('.pane').first()
+  const right = page.locator('.pane').last()
+  const controls = (count) =>
+    page.waitForFunction((n) => document.querySelectorAll('.clearLine:not([hidden])').length === n, count)
+  const box = await left.locator('.scan').boundingBox()
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await controls(2)
+  await page.mouse.move(x + 56, y + 32)
+  // The second pane must paint the new endpoint while the drag is still active.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.pane:last-child .scan')
+    const ctx = canvas.getContext('2d')
+    const [r, g] = ctx.getImageData(canvas.width / 2 + 56, canvas.height / 2 + 32, 1, 1).data
+    return g - r > 50
+  })
+  await page.mouse.up()
+  await right.locator('.clearLine').click()
+  await controls(0)
+  await right.locator('.prev').click()
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 40, y)
+  await page.mouse.up()
+  await controls(1)
+  assert.ok(await right.locator('.clearLine').isHidden())
+  await right.locator('.next').click()
+  await controls(2)
+  await page.click('[data-id=reset]')
+  await controls(0)
+}
+
 async function test(page) {
   const unexpected = []
   const errors = []
@@ -62,6 +113,7 @@ async function test(page) {
   await drawn('.sr3d-stage canvas')
   const renderer = await $('.sr3d-stage canvas').getAttribute('data-renderer')
   assert.ok(['webgl2', 'cpu'].includes(renderer))
+  if (process.env.SPINE_CPU) assert.equal(renderer, 'cpu')
   const discs = $('.sr3d-toggles button').nth(1)
   await discs.click()
   assert.equal(await discs.getAttribute('aria-pressed'), 'false')
@@ -74,31 +126,22 @@ async function test(page) {
   await open()
   await $('#file').setInputFiles(file({ format: 'unexpected' }))
   await $('.dialog-error').waitFor({ state: 'visible' })
-  await $('#file').setInputFiles(
-    file({
-      format: 'spine-local-v1',
-      series: [
-        {
-          title: 'Axial',
-          images: [
-            {
-              rows: 2,
-              cols: 2,
-              spacing: [1, 1],
-              thickness: 1,
-              orientation: [1, 0, 0, 0, 1, 0],
-              center: 100,
-              width: 200,
-              pixels: Buffer.from([0, 0, 64, 0, 128, 0, 200, 0]).toString('base64'),
-            },
-          ],
-        },
-      ],
-    }),
-  )
+  for (const orientation of [
+    [0, 0, 0, 0, 0, 0],
+    [1, 0, 0, 1, 0, 0],
+    [1, 0, 0, 0, 0.9, 0],
+  ]) {
+    await click('dialog .cancel')
+    await open()
+    await $('#file').setInputFiles(study(orientation))
+    await $('.dialog-error').waitFor({ state: 'visible' })
+  }
+  await $('#file').setInputFiles(study([0.707107, 0.707107, 0, -0.707107, 0.707107, 0]))
   await drawn('.scan')
   assert.equal(await $('#tab-model').count(), 0)
   assert.equal(await $('.study h1').innerText(), 'Local study')
+  assert.equal(await $('.east').innerText(), 'LP')
+  await checkMeasurements(page)
   await open()
   const triangle = {
     verts: Buffer.from(new Float32Array([-90, -90, 0, 90, -90, 0, 0, 90, 0]).buffer).toString('base64'),

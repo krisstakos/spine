@@ -5,10 +5,8 @@ Requires pydicom 3.0.2. No network access or external decoder is needed.
 """
 
 import base64
-import json
 import logging
 import math
-import os
 from pathlib import Path
 import struct
 import sys
@@ -20,7 +18,11 @@ from pydicom.multival import MultiValue
 from pydicom.uid import ExplicitVRLittleEndian, ImplicitVRLittleEndian, MRImageStorage
 
 
-REPO = Path(__file__).resolve().parents[1]
+if __package__:
+    from .private_output import Rejected, destination, require, write_json
+else:
+    from private_output import Rejected, destination, require, write_json
+
 MAX_FILES = 512
 MAX_SERIES = 32
 MAX_SIDE = 2048
@@ -40,15 +42,6 @@ VOILUTFunction WindowWidth WindowCenter
 USAGE = "Usage: python tools/convert_dicom.py INPUT_DIR OUTPUT.spine-study.json"
 
 
-class Rejected(Exception):
-    """Only fixed messages, never DICOM fields, paths, or parser errors."""
-
-
-def require(condition, message):
-    if not condition:
-        raise Rejected(message)
-
-
 def study_files(folder):
     require(folder.is_dir() and not folder.is_symlink(), "Choose a local directory.")
     pending = [folder]
@@ -61,6 +54,8 @@ def study_files(folder):
                 pending.append(path)
                 continue
             require(path.is_file(), "Only regular files are supported.")
+            if path.name in (".DS_Store", "Thumbs.db"):
+                continue
             size = path.stat().st_size
             total += size
             require(size <= MAX_FILE_BYTES and total <= MAX_TOTAL_BYTES,
@@ -206,19 +201,8 @@ def convert(folder):
 
 def save(folder, output):
     require(output.name.endswith(".spine-study.json"), "Use a .spine-study.json filename.")
-    parent = output.parent.resolve(strict=True)
-    require(not parent.is_relative_to(REPO) and not any(p.samefile(REPO) for p in
-            (parent, *parent.parents)), "Choose a destination outside the viewer repository.")
-    destination = parent / output.name
-    require(not os.path.lexists(destination), "Destination already exists.")
-    payload = convert(folder)
-    fd = os.open(destination, os.O_CREAT | os.O_WRONLY | os.O_EXCL, 0o600)
-    try:
-        with os.fdopen(fd, "w", encoding="ascii") as stream:
-            json.dump(payload, stream, separators=(",", ":"), allow_nan=False)
-    except BaseException:
-        destination.unlink(missing_ok=True)
-        raise
+    target = destination(output, source_folder=folder)
+    write_json(target, convert(folder))
 
 
 def main(args):

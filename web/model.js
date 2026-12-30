@@ -88,42 +88,10 @@ function composite(surfaces) {
 
 // Orthographic software renderer for devices without WebGL 2.
 // Indices address xyz triples in the original model. Preserve the layer order.
-function renderer(D) {
-  const bytes = (s) => Uint8Array.from(atob(s), (x) => x.charCodeAt(0))
-  function expand(item) {
-    let vv = new Float32Array(bytes(item.verts).buffer),
-      triangles = new Uint32Array(bytes(item.faces).buffer)
-    const L = vv.length / 3
-    let normals = new Float32Array(L * 3)
-    for (let i = 0; i < triangles.length; i += 3) {
-      const a = 3 * triangles[i],
-        b = 3 * triangles[i + 1],
-        c = 3 * triangles[i + 2]
-      const x = vv[b] - vv[a],
-        y = vv[b + 1] - vv[a + 1],
-        z = vv[b + 2] - vv[a + 2],
-        x2 = vv[c] - vv[a],
-        y2 = vv[c + 1] - vv[a + 1],
-        z2 = vv[c + 2] - vv[a + 2]
-      const nx = y * z2 - y2 * z,
-        ny = z * x2 - z2 * x,
-        nz = x * y2 - x2 * y
-      for (let j = i; j < i + 3; j++) {
-        const p = 3 * triangles[j]
-        normals[p] += nx
-        normals[p + 1] += ny
-        normals[p + 2] += nz
-      }
-    }
-    item.filterNormals?.(normals, triangles)
-    for (let i = 0; i < L * 3; i += 3) {
-      let norm = Math.hypot(normals[i], normals[i + 1], normals[i + 2]) || 1
-      for (let j = i; j < i + 3; j++) normals[j] /= norm
-    }
-    return [vv, normals, triangles, new Float32Array(L * 6)]
-  }
-
-  const layers = D.map(expand)
+function renderer(data) {
+  const layers = data.map(({ verts, normals, faces }) => ({
+    verts, normals, faces, projected: new Float32Array(verts.length * 2),
+  }))
   const surfaces = []
   function draw(W, H, state, groups) {
     surfaces.length = groups.length
@@ -151,7 +119,7 @@ function renderer(D) {
       b = Math.sin(pitch),
       stride = 6
     for (const ix of group) {
-      const [v, n, triangles, P] = layers[ix],
+      const { verts: v, normals: n, faces: triangles, projected: P } = layers[ix],
         L = v.length / 3
       let [r, g, bl] = colors[ix]
       for (let i = 0; i < L; i++) {
@@ -268,9 +236,54 @@ const labels = {
   },
 }
 
+// Keep one set of normals across tab switches, WebGL and the CPU fallback.
+// The cache releases each layer with its study.
+const preparedLayers = new WeakMap()
+
+function prepareLayer(layer) {
+  if (preparedLayers.has(layer)) return preparedLayers.get(layer)
+  const { verts: v, faces: indices } = layer
+  // Accumulate area-weighted normals exactly once, in source triangle order.
+  const n = new Float32Array(v.length)
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = 3 * indices[i],
+      b = 3 * indices[i + 1],
+      c = 3 * indices[i + 2]
+    if (Math.max(a, b, c) >= v.length) throw new Error('Invalid model index')
+    const x = v[b] - v[a],
+      y = v[b + 1] - v[a + 1],
+      z = v[b + 2] - v[a + 2]
+    const x2 = v[c] - v[a],
+      y2 = v[c + 1] - v[a + 1],
+      z2 = v[c + 2] - v[a + 2]
+    const nx = y * z2 - y2 * z,
+      ny = z * x2 - z2 * x,
+      nz = x * y2 - x2 * y
+    for (let j = i; j < i + 3; j++) {
+      const k = 3 * indices[j]
+      n[k] += nx
+      n[k + 1] += ny
+      n[k + 2] += nz
+    }
+  }
+  filterNormals(n, indices)
+  let radius2 = 0
+  for (let i = 0; i < n.length; i += 3) {
+    radius2 = Math.max(radius2, v[i] ** 2 + v[i + 1] ** 2 + v[i + 2] ** 2)
+    const length = Math.hypot(n[i], n[i + 1], n[i + 2]) || 1
+    n[i] /= length
+    n[i + 1] /= length
+    n[i + 2] /= length
+  }
+  if (!Number.isFinite(radius2)) throw new Error('Invalid model coordinates')
+  const prepared = { ...layer, normals: n, radius: Math.sqrt(radius2) }
+  preparedLayers.set(layer, prepared)
+  return prepared
+}
+
 const mounts = new WeakMap()
 function createSurfaceRenderer(layers) {
-  const data = layers.map((layer) => ({ ...layer, filterNormals }))
+  const data = layers.map(prepareLayer)
   const gpu = createGpuRenderer(data, colors)
   let cpu
   return {

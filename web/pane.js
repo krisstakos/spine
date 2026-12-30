@@ -119,9 +119,10 @@ export class Pane {
   get line() {
     return measures.get(this.image)
   }
-  set line(v) {
-    if (v) measures.set(this.image, v)
-    else measures.delete(this.image)
+  setLine(image, line) {
+    if (line) measures.set(image, line)
+    else measures.delete(image)
+    this.app.measurementChanged(image)
   }
   activate() {
     this.app.activate(this)
@@ -290,7 +291,7 @@ export class Pane {
     this.stop()
     this.fit()
     this.state.window = null
-    this.line = null
+    this.setLine(this.image, null)
     this.rewindow()
   }
   choose(series) {
@@ -340,10 +341,7 @@ export class Pane {
     bind('.less', () => this.setZoom(this.state.zoom / 1.2))
     bind('.more', () => this.setZoom(this.state.zoom * 1.2))
     bind('.zoomVal', () => this.fit())
-    bind('.clearLine', () => {
-      this.line = null
-      this.requestDraw()
-    })
+    bind('.clearLine', () => this.setLine(this.image, null))
     bind('.play', () => this.toggle())
     this.range.oninput = () => {
       this.activate()
@@ -396,7 +394,7 @@ export class Pane {
       const [x, y] = pt(e)
       points.set(e.pointerId, [x, y])
       if (points.size === 2) {
-        if (drag?.tool === 'measure') this.line = drag.prev
+        if (drag?.tool === 'measure') this.setLine(drag.image, drag.prev)
         drag = { tool: 'pinch', pinch: pinch(), z: st.zoom }
         return
       }
@@ -411,7 +409,7 @@ export class Pane {
         z: st.zoom,
         index: st.index,
         win: this.win,
-        id: this.image.id,
+        image: this.image,
       }
       if (tool === 'measure') {
         const a = inImage(x, y, false)
@@ -420,8 +418,7 @@ export class Pane {
           return
         }
         drag.prev = this.line
-        this.line = { a, b: a }
-        this.requestDraw()
+        this.setLine(drag.image, { a, b: a })
       }
     }
     canvas.onpointermove = (e) => {
@@ -458,18 +455,17 @@ export class Pane {
           break
         }
         case 'measure':
-          if (this.image.id === drag.id && this.line) {
-            this.line.b = inImage(x, y, true)
-            this.requestDraw()
+          if (this.image === drag.image && this.line) {
+            this.setLine(drag.image, { a: this.line.a, b: inImage(x, y, true) })
           }
       }
     }
     canvas.onlostpointercapture = (e) => {
       points.delete(e.pointerId)
-      if (drag?.tool === 'measure' && this.image.id === drag.id && this.line) {
-        const { a, b } = this.line
-        if (a === b || e.type === 'pointercancel') this.line = drag.prev
-        this.requestDraw()
+      if (drag?.tool === 'measure') {
+        const line = measures.get(drag.image)
+        if (line && (line.a === line.b || e.type === 'pointercancel' || this.image !== drag.image))
+          this.setLine(drag.image, drag.prev)
       }
       drag = null
     }

@@ -6,7 +6,8 @@ import os
 import shutil
 import sys
 import zipfile
-from importlib.metadata import version
+from contextlib import ExitStack, contextmanager
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from workspace import Rejected, check, configure, new_run
@@ -19,25 +20,37 @@ HASHES = (
 )
 
 
-def install(weights, root):
-    """Read only the three inference inputs from each pinned release archive."""
-    for step, digest in enumerate(HASHES, 1):
-        dataset = f"Dataset10{step}_TotalSpineSeg_step{step}"
-        archive = weights / f"{dataset}_{RELEASE}.zip"
-        prefix = dataset + "/nnUNetTrainerDAExtGPU__nnUNetPlans__3d_fullres"
-        folder = root / "reference/nnUNet/results" / prefix
-        with archive.open("rb") as stream:
+@contextmanager
+def verified_weights(weights):
+    """Verify both downloads before starting a run. Extract from the same open files."""
+    check(weights.is_dir(), "Choose a weights folder containing both TotalSpineSeg ZIPs.")
+    archives = []
+    with ExitStack() as stack:
+        for step, digest in enumerate(HASHES, 1):
+            dataset = f"Dataset10{step}_TotalSpineSeg_step{step}"
+            archive = weights / f"{dataset}_{RELEASE}.zip"
+            check(archive.is_file(), f"Missing stage {step} weights. Check the release ZIP names.")
+            stream = stack.enter_context(archive.open("rb"))
             check(
                 hashlib.file_digest(stream, "sha256").hexdigest() == digest,
                 "Unexpected model archive. Check the release and the download.",
             )
             stream.seek(0)
-            with zipfile.ZipFile(stream) as z:
-                for name in ("dataset.json", "plans.json", "fold_0/checkpoint_best.pth"):
-                    target = folder / name
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    with z.open(f"{prefix}/{name}") as src, target.open("xb") as dst:
-                        shutil.copyfileobj(src, dst)
+            archives.append((dataset, stream))
+        yield archives
+
+
+def install(archives, root):
+    """Extract only the three inference inputs from each pinned archive."""
+    for dataset, stream in archives:
+        prefix = dataset + "/nnUNetTrainerDAExtGPU__nnUNetPlans__3d_fullres"
+        folder = root / "reference/nnUNet/results" / prefix
+        with zipfile.ZipFile(stream) as z:
+            for name in ("dataset.json", "plans.json", "fold_0/checkpoint_best.pth"):
+                target = folder / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                with z.open(f"{prefix}/{name}") as src, target.open("xb") as dst:
+                    shutil.copyfileobj(src, dst)
 
 
 def frame_transform(affine, axes=None):
@@ -68,7 +81,7 @@ def frame_transform(affine, axes=None):
     return model, back
 
 
-def prepare_input(source, root, axes):
+def prepare_input(source, axes):
     import nibabel as nib
     import numpy as np
 
@@ -76,7 +89,10 @@ def prepare_input(source, root, axes):
         source.is_file() and source.name.endswith((".nii", ".nii.gz")),
         "Choose a single-file NIfTI volume.",
     )
-    image = nib.load(source)
+    try:
+        image = nib.load(source)
+    except (nib.filebasedimages.ImageFileError, OSError):
+        raise Rejected("Cannot read the input NIfTI volume.") from None
     check(
         len(image.shape) == 3
         and min(image.shape) >= 2
@@ -91,8 +107,7 @@ def prepare_input(source, root, axes):
     # Keep only pixels and geometry. Do not copy descriptions or extensions.
     volume = nib.Nifti1Image(voxels, model)
     volume.header.set_xyzt_units("mm")
-    nib.save(volume, root / "input.nii.gz")
-    return back
+    return volume, back
 
 
 def restore(root, back):
@@ -175,15 +190,23 @@ def main():
     if args.model_axes and args.self_test:
         cli.error("--model-axes requires --input")
     os.umask(0o077)
-    root = new_run(args.output)
-    weights = args.weights.resolve(strict=True)
-    source = args.input.resolve(strict=True) if args.input else None
-    configure(root)
+    try:
+        installed = version("totalspineseg")
+    except PackageNotFoundError:
+        sys.exit("Install reconstruction/requirements.txt in the active environment.")
+    check(installed == RELEASE[1:], "Install the pinned TotalSpineSeg version.")
+    configure(args.output.resolve())
+    if args.input:
+        import nibabel as nib
+
+        volume, back = prepare_input(args.input, args.model_axes)
+    with verified_weights(args.weights) as archives:
+        root = new_run(args.output)
+        if args.input:
+            nib.save(volume, root / "input.nii.gz")
+            del volume
+        install(archives, root)
     os.chdir(root)
-    check(version("totalspineseg") == RELEASE[1:], "Install the pinned TotalSpineSeg version.")
-    if source:
-        back = prepare_input(source, root, args.model_axes)
-    install(weights, root)
     if args.self_test:
         from auglab.add_trainer import add_trainer
         from check_inference import run
