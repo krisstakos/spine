@@ -21,7 +21,7 @@ python3 serve.py
 On Windows, run `py -3 serve.py`. The viewer opens at [127.0.0.1:8791](http://127.0.0.1:8791/). If the port is busy, add `--port 9000`. Keep the terminal open while using Spine. Press Ctrl+C to stop the server.
 
 - **Images** — Press Space to play or pause. Choose **Compare**, click a pane, then select a series. Use **Window** to adjust contrast.
-- **3D model** — Drag to rotate, scroll to zoom and Shift-drag to pan. Try hiding the vertebrae or adjusting layer opacity. Saved views last until you reload or open another file.
+- **3D model** — Drag to rotate, scroll to zoom and Shift-drag to pan. Try hiding the vertebrae or adjusting layer opacity. In models from the reconstruction pipeline, point at a part to see its name, click to keep the label, or choose **Show names** for all vertebrae. Saved views last until you reload or open another file.
 - **Help** — Select **?** for shortcuts. The toolbar also switches between English and German.
 
 ## Open your own files

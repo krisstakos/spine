@@ -122,7 +122,7 @@ class Pipeline(unittest.TestCase):
         data[9:13, 22:26, :] = 1
         self.image(data, np.diag([-1.0, 1.3, 1.2, 1.0]))
         root = self.root / "mesh"
-        surfaces.export(self.path, root)
+        surfaces.export(self.path, root, smooth=True)
         checks = json.loads((root / "checks.json").read_text())
         self.assertEqual(len(checks), 5)
         self.assertTrue((root / "contacts.json").is_file())
@@ -138,14 +138,23 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(set(record), {"format", "layers"})
         self.assertEqual(record["format"], "spine-model-v1")
         self.assertEqual(len(record["layers"]), 4)
-        vertices = []
-        for layer in record["layers"]:
-            self.assertEqual(set(layer), {"verts", "faces"})
-            v, f = surfaces.arrays(layer)
-            self.assertGreater(len(f), 0)
-            self.assertLess(f.max(), len(v))
-            vertices.append(v)
-        self.assertAlmostEqual(float(np.ptp(np.vstack(vertices), axis=0).max()), 240, places=3)
+        smooth = json.loads((root / "model-smooth.spine-model.json").read_text())
+        for model in (record, smooth):
+            vertices = []
+            for layer, codes in zip(model["layers"], ([11, 12], [63], [2], [1]), strict=True):
+                self.assertEqual(set(layer), {"verts", "faces", "parts"})
+                v, f = surfaces.arrays(layer)
+                self.assertGreater(len(f), 0)
+                self.assertLess(f.max(), len(v))
+                self.assertEqual([code for code, _ in layer["parts"]], codes)
+                self.assertEqual(layer["parts"][-1][1], len(f))
+                vertices.append(v)
+            self.assertAlmostEqual(
+                float(np.ptp(np.vstack(vertices), axis=0).max()), 240, places=3
+            )
+        report = json.loads((root / "smooth.json").read_text())
+        self.assertEqual(report["contacts"], {})
+        self.assertTrue(all(part["smoothed"] for part in report["parts"].values()))
 
     def test_review_only_drops_a_confirmed_small_island(self):
         data = np.zeros((25, 25, 25), dtype=bool)
