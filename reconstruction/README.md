@@ -96,7 +96,7 @@ python serve.py
 
 Choose **Open file → Choose file** and open `../private/surfaces/model.spine-model.json`. The browser reads the file locally. Keep all files under `../private` out of Git.
 
-Add `--smooth` to also write `model-smooth.spine-model.json`, a better looking copy with small detached specks reduced. `smooth.json` records how far each surface moved. Use it for display only and check anything unexpected against `model.spine-model.json`. It cannot be combined with `--exclude`.
+Add `--smooth` to also write `model-smooth.spine-model.json`, a better looking copy with small detached specks reduced. Where the scan ends inside a structure, it closes the cut with a flat surface. That cap is not anatomy. `smooth.json` records how far each surface moved. Use it for display only and check anything unexpected against `model.spine-model.json`. It cannot be combined with `--exclude`.
 
 Both files carry the predicted label numbers, so the viewer can name each vertebra and disc. The names are predictions. Counting errors shift every level.
 

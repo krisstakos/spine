@@ -155,6 +155,9 @@ class Pipeline(unittest.TestCase):
         report = json.loads((root / "smooth.json").read_text())
         self.assertEqual(report["contacts"], {})
         self.assertTrue(all(part["smoothed"] for part in report["parts"].values()))
+        # The canal and cord run through the scan border. Only the smooth copy closes them.
+        self.assertTrue(all(part["closed"] for part in report["parts"].values()))
+        self.assertTrue(report["parts"]["cord-01"]["cut_by_scan_border"])
 
     def test_review_only_drops_a_confirmed_small_island(self):
         data = np.zeros((25, 25, 25), dtype=bool)

@@ -237,7 +237,7 @@ def group_layers(meshes, stats):
 
 
 def polish(mask, matrix):
-    """Blur lightly, then relax the mesh with a filter that preserves volume."""
+    """Blur lightly, close cuts at the scan border, then relax without losing volume."""
     occupied = np.argwhere(mask)
     lo = np.maximum(0, occupied.min(axis=0) - 6)
     hi = np.minimum(mask.shape, occupied.max(axis=0) + 7)
@@ -246,7 +246,9 @@ def polish(mask, matrix):
     # Blurred neighbours sum to at most one, so a level above half keeps them apart.
     if soft.max() <= 0.52 or soft.min() >= 0.52:
         return None
-    mesh = extract(soft, lo, matrix, 0.52)
+    # An empty layer around the grid puts a flat cap where the scan ends. Openings inside
+    # the scan are part of the prediction and stay open.
+    mesh = extract(np.pad(soft, 1), lo - 1, matrix, 0.52)
     relaxed = tm.smoothing.filter_taubin(mesh.copy(), lamb=0.5, nu=0.53, iterations=60)
     return mesh, relaxed.vertices - mesh.vertices
 
@@ -295,9 +297,14 @@ def smooth_parts(labels, stats, matrix, root):
         key = info["key"]
         original = originals[key]
         tree = cKDTree(np.vstack((original.vertices, original.triangles_center)))
-        moved = tree.query(meshes[key].vertices)[0]
+        # Caps lie just outside the scan grid and have no original surface to compare with.
+        grid = apply_affine(np.linalg.inv(matrix), meshes[key].vertices)
+        scanned = np.all((grid >= 0) & (grid <= np.array(labels.shape) - 1), axis=1)
+        moved = tree.query(meshes[key].vertices[scanned])[0]
         report[key] = dict(
             smoothed=smoothed[key],
+            closed=bool(meshes[key].is_watertight),
+            cut_by_scan_border=info["crop"],
             components=[info["master"]["components"], int(meshes[key].body_count)],
             moved_median_mm=float(np.median(moved)),
             moved_p99_mm=float(np.percentile(moved, 99)),

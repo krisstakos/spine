@@ -1,7 +1,7 @@
 import { ic as icon } from './icons.js'
 import { createGpuRenderer } from './model-gpu.js'
 import { bindModelControls } from './model-controls.js'
-import { listParts, partName, pickPart, projectPart } from './model-names.js'
+import { listParts, partName, pickPart, placeLabels } from './model-names.js'
 import { studyHeading, zoomControl } from './ui.js'
 
 const colors = [
@@ -352,7 +352,7 @@ export function mountModel(container, lang, session, { model, demo }) {
  </div>
  <div class="sr3d-stage stage">
   <canvas tabindex="0" aria-label="${text.keys}"></canvas>
-  <div class="sr3d-names"><output></output></div>
+  <div class="sr3d-names"><svg aria-hidden="true"></svg><output></output></div>
   <div class="sr3d-tools">
    ${zoomControl(text)}
    <button type="button" class="sr3d-label">${text.labels}</button>
@@ -379,7 +379,14 @@ export function mountModel(container, lang, session, { model, demo }) {
     tag.textContent = partName(part.code, lang)?.short || text.names[part.layer]
     tag.hidden = true
     overlay.append(tag)
-    return tag
+    const [line, path, dot] = ['g', 'path', 'circle'].map((name) =>
+      document.createElementNS('http://www.w3.org/2000/svg', name),
+    )
+    dot.setAttribute('r', 3.5)
+    line.append(path, dot)
+    line.style.display = 'none'
+    overlay.querySelector('svg').append(line)
+    return { tag, line }
   })
   const named = parts.map((part) => part.layer === 0 && part.code > 0)
   nameToggle.hidden = !named.some(Boolean)
@@ -446,18 +453,35 @@ export function mountModel(container, lang, session, { model, demo }) {
   }
   function placeNames(w, h) {
     overlay.style.height = h + 'px'
-    const unit = fit(w, h),
-      s = unit * state.zoom * 1.1
-    parts.forEach((part, i) => {
-      const selected = session.part === i
-      const tag = tags[i]
-      tag.hidden = !state.flags[part.layer] || !(selected || (session.names && named[i]))
-      if (tag.hidden) return
-      const [x, y] = projectPart(part, state)
-      tag.classList.toggle('selected', selected)
-      tag.style.left = w / 2 + state.panX * unit + s * x + 'px'
-      tag.style.top = h / 2 + state.panY * unit - s * y + 'px'
+    const unit = fit(w, h)
+    const wanted = parts.flatMap((_, i) => (session.part === i || (session.names && named[i]) ? [i] : []))
+    tags.forEach(({ tag, line }, i) => {
+      tag.hidden = !wanted.includes(i)
+      line.style.display = 'none'
     })
+    const placed = placeLabels(parts, wanted, state, {
+      w,
+      h,
+      scale: unit * state.zoom * 1.1,
+      x: w / 2 + state.panX * unit,
+      y: h / 2 + state.panY * unit,
+      widths: tags.map(({ tag }) => tag.offsetWidth),
+    })
+    for (const { tag } of tags) tag.hidden = true
+    for (const { index, side, anchor, x, y } of placed) {
+      const { tag, line } = tags[index]
+      const selected = session.part === index
+      tag.hidden = false
+      tag.classList.toggle('selected', selected)
+      tag.classList.toggle('before', side < 0)
+      tag.style.left = x + 'px'
+      tag.style.top = y + 'px'
+      line.style.display = ''
+      line.classList.toggle('active', selected)
+      line.firstChild.setAttribute('d', `M${x - side * 4} ${y}L${x - side * 16} ${y}L${anchor.join(' ')}`)
+      line.lastChild.setAttribute('cx', anchor[0])
+      line.lastChild.setAttribute('cy', anchor[1])
+    }
     const part = hover && !pointers.size ? partAt(hover) : -1
     tip.hidden = part < 0
     if (part < 0) return

@@ -22,7 +22,8 @@ export function partName(code, lang) {
   return null
 }
 
-// One entry per anatomical part, with a bounding sphere to keep pointer lookups cheap.
+// One entry per anatomical part. The bounding sphere keeps pointer lookups cheap and a
+// sample of the surface is enough to place labels.
 export function listParts(layers) {
   return layers.flatMap(({ verts: v, faces, parts }, layer) => {
     let start = 0
@@ -39,7 +40,13 @@ export function listParts(layers) {
         const j = 3 * faces[i]
         radius = Math.max(radius, Math.hypot(v[j] - center[0], v[j + 1] - center[1], v[j + 2] - center[2]))
       }
-      return [{ layer, code, from, to, center, radius }]
+      const points = []
+      const step = Math.max(1, Math.floor((to - from) / 1500))
+      for (let i = from; i < to; i += step) {
+        const j = 3 * faces[i]
+        points.push([v[j], v[j + 1], v[j + 2]])
+      }
+      return [{ layer, code, from, to, center, radius, points }]
     })
   })
 }
@@ -53,8 +60,57 @@ function camera({ yaw, pitch }) {
   return (x, y, z) => [c * x - a * z, d * y - b * (a * x + c * z), b * y + d * (a * x + c * z)]
 }
 
-export function projectPart(part, state) {
-  return camera(state)(...part.center)
+// Lay the names out in one column beside the model. Each gets an anchor on the edge of
+// its own part, so the lines stay short and nearly level.
+export function placeLabels(parts, wanted, state, { w, h, scale, x: x0, y: y0, widths }) {
+  const view = camera(state)
+  const flat = (point) => {
+    const [x, y] = view(...point)
+    return [x0 + scale * x, y0 - scale * y]
+  }
+  // The front of the body has the clearest outline from the side. Otherwise use the right.
+  const side = Math.sin(state.yaw) > 0.3 ? -1 : 1
+  const shapes = new Map()
+  let edge = -Infinity
+  parts.forEach((part, i) => {
+    if (!state.flags[part.layer]) return
+    const points = part.points.map(flat)
+    shapes.set(i, points)
+    for (const [x] of points) edge = Math.max(edge, side * x)
+  })
+  const labels = wanted.filter((i) => shapes.has(i))
+  const width = Math.max(0, ...labels.map((i) => widths[i]))
+  const limit = side > 0 ? w - width - 12 : -(width + 12)
+  const column = Math.min(edge + 36, limit)
+  const result = []
+  for (const i of labels) {
+    const inside = shapes
+      .get(i)
+      .filter(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h && side * x < column - 16)
+    if (!inside.length) continue
+    // Average the outermost points first, so the line meets the middle of an edge, not a corner.
+    const reach = parts[i].radius * scale
+    const outer = Math.max(...inside.map(([x]) => side * x))
+    const rim = inside.filter(([x]) => side * x > outer - 0.2 * reach)
+    const middle = rim.reduce((sum, [, y]) => sum + y / rim.length, 0)
+    const near = inside.filter(([, y]) => Math.abs(y - middle) < 0.1 * reach)
+    const anchor = (near.length ? near : rim).reduce((p, q) => (side * q[0] > side * p[0] ? q : p))
+    result.push({ index: i, side, anchor, x: side * column, y: anchor[1] })
+  }
+  // Keep the order of the anchors and leave room for each line of text.
+  const gap = 26
+  result.sort((a, b) => a.y - b.y)
+  let next = gap / 2 + 4
+  for (const item of result) {
+    item.y = Math.max(item.y, next)
+    next = item.y + gap
+  }
+  next = h - gap / 2 - 4
+  for (const item of result.toReversed()) {
+    item.y = Math.min(item.y, next)
+    next = item.y - gap
+  }
+  return result
 }
 
 // Return the part whose visible surface is nearest to the viewer at (x, y).
