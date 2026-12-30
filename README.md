@@ -67,6 +67,13 @@ python tools/convert_dicom.py ../private/series ../private/images.spine-study.js
 
 Use classic, uncompressed, single-frame MR DICOM files from one study. The reader checks for a consistent, nonempty patient ID and omits it from the export. It skips `.DS_Store` and `Thumbs.db`. Move other unrelated files out of the folder.
 
+Some scanners and hospital CDs store a whole series in one Enhanced (multi-frame) file. Split those first, then convert the new folder. The splitter ignores other files on the CD and leaves out names, IDs and dates. For 3D reconstruction, use one of the series folders it creates.
+
+```sh
+python tools/split_enhanced.py ../private/cd ../private/slices
+python tools/convert_dicom.py ../private/slices ../private/images.spine-study.json
+```
+
 <details>
 <summary>Supported DICOM formats and limits</summary>
 
