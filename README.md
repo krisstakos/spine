@@ -2,7 +2,7 @@
 
 Explore a spine in cross section and in 3D. Scrub through slices, compare two planes side by side, then rotate the model and adjust the opacity of each layer.
 
-[**Watch the 23-second demo**](https://github.com/skilldeliver/spine/raw/refs/heads/main/docs/demo.mp4) · [Run locally](#run-locally) · [Open your own files](#open-your-own-files)
+[**Watch the 23-second demo**](https://github.com/skilldeliver/spine/raw/refs/heads/main/docs/demo.mp4) · [MRI to 3D reconstruction](reconstruction/README.md) · [Run locally](#run-locally) · [Open your own files](#open-your-own-files)
 
 [![Spine displaying a generated spine with separate controls for vertebrae, discs, canal and cord](docs/preview.png)](https://github.com/skilldeliver/spine/raw/refs/heads/main/docs/demo.mp4)
 
@@ -24,11 +24,23 @@ On Windows, run `py -3 serve.py`. The launcher opens [127.0.0.1:8791](http://127
 - **3D model** — Drag to rotate, scroll to zoom and Shift-drag to pan. Toggle the vertebrae, discs, spinal canal and cord. Save a camera angle or adjust layer opacity. Saved views last for the current session.
 - **Controls** — Open the question mark for help. Switch between English and German in the toolbar.
 
+## Reconstruct a spine from MRI
+
+[**Reconstruction guide and source code →**](reconstruction/README.md)
+
+The optional Python pipeline turns one MR series into an interactive model. It runs locally on the CPU. The generated demo above works without it.
+
+1. [Prepare a DICOM series](reconstruction/prepare.py) as a NIfTI volume, preserving the scanner geometry.
+2. [Segment the anatomy](reconstruction/segment.py) with two passes of [TotalSpineSeg](https://github.com/neuropoly/totalspineseg), powered by [nnU-Net v2](https://github.com/MIC-DKFZ/nnUNet) and [PyTorch](https://github.com/pytorch/pytorch). [Tiled 3D convolutions](reconstruction/bounded.py) reduce temporary CPU memory use.
+3. [Build and check the surfaces](reconstruction/surfaces.py) with Marching Cubes. Keep the original meshes and export a separate display copy for [Spine’s 3D viewer](web/model.js).
+
+The [model weights](https://github.com/neuropoly/totalspineseg/releases/tag/r20260730) are distributed separately. Keep every input and output outside the checkout.
+
 ## Open your own files
 
 > **Keep source files and converted exports private.** Pixels can include text, and a mesh can preserve personal anatomy. The converters are not anonymization tools. Never commit real studies, exports, screenshots or recordings to a public repository.
 
-The optional Python tools prepare trusted local files for the viewer. Use Python 3.12+ for both tools. Install the dependencies in a virtual environment outside the checkout.
+If you only need to view slices or already have a segmentation, use these lighter conversion tools. Use Python 3.12+ for both tools. Install the dependencies in a virtual environment outside the checkout.
 
 ```sh
 python3 -m venv ../spine-env
@@ -56,7 +68,7 @@ python tools/convert_labels.py ../private/labels.nii.gz ../private/model.spine-m
 
 Start with an **existing segmentation** in an unscaled, integer 3D NIfTI file. The default mapping uses 0 for background, 1 for vertebrae, 2 for discs, 3 for canal and 4 for cord. Use `--totalspineseg` for compatible two-stage labels (1 cord, 2 canal, 11–50 vertebrae, 63–100 discs). Check your label scheme first.
 
-The converter applies Marching Cubes, preserves separate vertebral labels, leaves surfaces open at scan boundaries and scales the model to fit the viewer. This repository does not run AI segmentation or include model weights.
+The converter applies Marching Cubes, preserves separate vertebral labels, leaves surfaces open at scan boundaries and scales the model to fit the viewer. For the two-stage AI workflow, see the [reconstruction guide](reconstruction/README.md).
 
 ### View the result
 
@@ -78,7 +90,7 @@ The launcher listens on the loopback interface and serves a fixed list of UI ass
 
 ## Tests
 
-Run `python -m unittest discover -s tests -v` after installing the optional dependencies. The tests generate their own inputs in temporary folders.
+Run `python -m unittest discover -s tests -v` after installing the optional dependencies. The tests generate their own inputs in temporary folders. See [reconstruction tests](reconstruction/README.md#verify-without-medical-data) for the optional pipeline.
 
 For the browser smoke test, start the viewer, then run `node tests/viewer.cjs` with Playwright and its Chromium browser installed. Set `SPINE_CPU=1` to exercise software rendering. The test checks playback, comparison, 3D controls, local imports and browser requests.
 

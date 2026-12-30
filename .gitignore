@@ -1,6 +1,7 @@
 # Allow only the reviewed source and synthetic media. Keep all studies and exports outside the checkout.
 *
 !/docs/
+!/reconstruction/
 !/tests/
 !/tools/
 !/web/
@@ -9,9 +10,19 @@
 !/README.md
 !/docs/demo.mp4
 !/docs/preview.png
+!/reconstruction/README.md
+!/reconstruction/bounded.py
+!/reconstruction/check_inference.py
+!/reconstruction/prepare.py
+!/reconstruction/requirements.txt
+!/reconstruction/segment.py
+!/reconstruction/surfaces.py
+!/reconstruction/test_pipeline.py
+!/reconstruction/workspace.py
 !/serve.py
 !/tests/test_convert.py
 !/tests/test_labels.py
+!/tests/test_prepare.py
 !/tests/viewer.cjs
 !/tools/convert_dicom.py
 !/tools/convert_labels.py
